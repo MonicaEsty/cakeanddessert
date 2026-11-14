@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/dummy_data.dart';
 import '../models/product.dart';
 import '../theme/app_theme.dart';
+import '../utils/price_formatter.dart';
 import 'admin_login_screen.dart';
 import 'catalog_screen.dart';
 import 'product_detail_screen.dart';
@@ -10,20 +11,6 @@ import 'promo_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
-
-  String _formatPrice(double price) {
-    final value = price.toStringAsFixed(0);
-    final result = StringBuffer();
-
-    for (int i = 0; i < value.length; i++) {
-      if (i > 0 && (value.length - i) % 3 == 0) {
-        result.write('.');
-      }
-      result.write(value[i]);
-    }
-
-    return 'Rp$result';
-  }
 
   int _getColumnCount(double width) {
     if (width >= 900) {
@@ -141,7 +128,7 @@ class HomeScreen extends StatelessWidget {
 
                         return _ProductCard(
                           product: product,
-                          price: _formatPrice(
+                          price: formatPrice(
                             product.finalPrice,
                           ),
                           onTap: () {

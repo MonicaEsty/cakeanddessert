@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../models/product.dart';
 import '../theme/app_theme.dart';
+import '../utils/price_formatter.dart';
 
 class ProductDetailScreen extends StatelessWidget {
   final Product product;
@@ -12,26 +13,12 @@ class ProductDetailScreen extends StatelessWidget {
     required this.product,
   });
 
-  String _formatPrice(double price) {
-    final value = price.toStringAsFixed(0);
-    final result = StringBuffer();
-
-    for (int i = 0; i < value.length; i++) {
-      if (i > 0 && (value.length - i) % 3 == 0) {
-        result.write('.');
-      }
-      result.write(value[i]);
-    }
-
-    return 'Rp$result';
-  }
-
   Future<void> _openWhatsApp(BuildContext context) async {
-    const phoneNumber = '6281234567890';
+    const phoneNumber = '62895700780099';
 
     final message =
         'Halo, saya ingin memesan ${product.name} '
-        'dengan harga ${_formatPrice(product.finalPrice)}.';
+        'dengan harga ${formatPrice(product.finalPrice)}.';
 
     final whatsappUrl = Uri.parse(
       'https://wa.me/$phoneNumber?text=${Uri.encodeComponent(message)}',
@@ -96,12 +83,10 @@ class ProductDetailScreen extends StatelessWidget {
                           Expanded(
                             child: _ProductInformation(
                               product: product,
-                              formattedPrice:
-                                  _formatPrice(
+                              formattedPrice: formatPrice(
                                 product.finalPrice,
                               ),
-                              originalPrice:
-                                  _formatPrice(
+                              originalPrice: formatPrice(
                                 product.price,
                               ),
                               onWhatsAppPressed: () {
@@ -121,12 +106,10 @@ class ProductDetailScreen extends StatelessWidget {
                           const SizedBox(height: 24),
                           _ProductInformation(
                             product: product,
-                            formattedPrice:
-                                _formatPrice(
+                            formattedPrice: formatPrice(
                               product.finalPrice,
                             ),
-                            originalPrice:
-                                _formatPrice(
+                            originalPrice: formatPrice(
                               product.price,
                             ),
                             onWhatsAppPressed: () {

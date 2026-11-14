@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/dummy_data.dart';
 import '../models/product.dart';
 import '../theme/app_theme.dart';
+import '../utils/price_formatter.dart';
 
 class AdminPanelScreen extends StatefulWidget {
   const AdminPanelScreen({super.key});
@@ -12,20 +13,6 @@ class AdminPanelScreen extends StatefulWidget {
 }
 
 class _AdminPanelScreenState extends State<AdminPanelScreen> {
-  String _formatPrice(double price) {
-    final value = price.toStringAsFixed(0);
-    final result = StringBuffer();
-
-    for (int i = 0; i < value.length; i++) {
-      if (i > 0 && (value.length - i) % 3 == 0) {
-        result.write('.');
-      }
-      result.write(value[i]);
-    }
-
-    return 'Rp$result';
-  }
-
   void _deleteProduct(Product product) {
     showDialog<void>(
       context: context,
@@ -125,27 +112,25 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                         final isWide =
                             summaryConstraints.maxWidth >= 600;
 
-                        final cards = [
-                          Expanded(
-                            child: _SummaryCard(
-                              title: 'Total Produk',
-                              value: dummyProducts.length.toString(),
-                              icon: Icons.cake_outlined,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: _SummaryCard(
-                              title: 'Produk Promo',
-                              value: promoProducts.length.toString(),
-                              icon: Icons.local_offer_outlined,
-                            ),
-                          ),
-                        ];
-
                         if (isWide) {
                           return Row(
-                            children: cards,
+                            children: [
+                              Expanded(
+                                child: _SummaryCard(
+                                  title: 'Total Produk',
+                                  value: dummyProducts.length.toString(),
+                                  icon: Icons.cake_outlined,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: _SummaryCard(
+                                  title: 'Produk Promo',
+                                  value: promoProducts.length.toString(),
+                                  icon: Icons.local_offer_outlined,
+                                ),
+                              ),
+                            ],
                           );
                         }
 
@@ -219,7 +204,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                                     const EdgeInsets.only(top: 4),
                                 child: Text(
                                   '${product.category.name} • '
-                                  '${_formatPrice(product.finalPrice)}',
+                                  '${formatPrice(product.finalPrice)}',
                                 ),
                               ),
                               trailing: IconButton(
