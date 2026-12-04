@@ -1,10 +1,17 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 
 import '../data/dummy_data.dart';
 import '../models/product.dart';
+import '../services/auth_api_service.dart';
+import '../services/token_storage_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/price_formatter.dart';
 import 'admin_login_screen.dart';
+import 'admin_panel_screen.dart';
 import 'catalog_screen.dart';
 import 'product_detail_screen.dart';
 import 'promo_screen.dart';
@@ -24,6 +31,134 @@ class HomeScreen extends StatelessWidget {
     return 1;
   }
 
+  Future<void> _openAdmin(BuildContext context) async {
+    final tokenStorage = TokenStorageService();
+    final authApiService = AuthApiService();
+
+    final token = await tokenStorage.getToken();
+
+    if (!context.mounted) {
+      return;
+    }
+
+    // Belum pernah login.
+    if (token == null || token.isEmpty) {
+      _goToLogin(context);
+      return;
+    }
+
+    try {
+      // Token ada, validasi ke Laravel.
+      await authApiService
+          .getCurrentUser(token: token)
+          .timeout(
+            const Duration(seconds: 10),
+          );
+
+      if (!context.mounted) {
+        return;
+      }
+
+      _goToAdminPanel(context);
+    } on SocketException {
+      // Internet mati: token jangan dihapus.
+      // Admin tetap dianggap memiliki sesi tersimpan.
+      if (!context.mounted) {
+        return;
+      }
+
+      _showMessage(
+        context,
+        'Tidak ada koneksi internet. '
+        'Menggunakan sesi yang tersimpan.',
+      );
+
+      _goToAdminPanel(context);
+    } on http.ClientException {
+      if (!context.mounted) {
+        return;
+      }
+
+      _showMessage(
+        context,
+        'Tidak dapat terhubung ke server. '
+        'Menggunakan sesi yang tersimpan.',
+      );
+
+      _goToAdminPanel(context);
+    } on TimeoutException {
+      if (!context.mounted) {
+        return;
+      }
+
+      _showMessage(
+        context,
+        'Server tidak merespons. '
+        'Menggunakan sesi yang tersimpan.',
+      );
+
+      _goToAdminPanel(context);
+    } catch (error) {
+      final message = error
+          .toString()
+          .replaceFirst('Exception: ', '');
+
+      if (message.contains('Sesi telah berakhir')) {
+        await tokenStorage.deleteToken();
+
+        if (!context.mounted) {
+          return;
+        }
+
+        _showMessage(
+          context,
+          'Sesi telah berakhir. Silakan login kembali.',
+        );
+
+        _goToLogin(context);
+        return;
+      }
+
+      if (!context.mounted) {
+        return;
+      }
+
+      _showMessage(
+        context,
+        'Tidak dapat memeriksa sesi saat ini.',
+      );
+    }
+  }
+
+  void _goToLogin(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const AdminLoginScreen(),
+      ),
+    );
+  }
+
+  void _goToAdminPanel(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const AdminPanelScreen(),
+      ),
+    );
+  }
+
+  void _showMessage(
+    BuildContext context,
+    String message,
+  ) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final featuredProducts = dummyProducts
@@ -40,12 +175,7 @@ class HomeScreen extends StatelessWidget {
               Icons.admin_panel_settings_outlined,
             ),
             onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const AdminLoginScreen(),
-                ),
-              );
+              _openAdmin(context);
             },
           ),
         ],

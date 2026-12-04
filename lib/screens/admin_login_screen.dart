@@ -1,7 +1,13 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
+import '../services/auth_api_service.dart';
+import '../services/token_storage_service.dart';
 import '../theme/app_theme.dart';
 import 'admin_panel_screen.dart';
+import 'admin_register_screen.dart';
 
 class AdminLoginScreen extends StatefulWidget {
   const AdminLoginScreen({super.key});
@@ -14,35 +20,92 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
 
-  bool hidePassword = true;
+  final AuthApiService _authApiService = AuthApiService();
+  final TokenStorageService _tokenStorageService =
+      TokenStorageService();
 
-  void _login() {
+  bool hidePassword = true;
+  bool isLoading = false;
+
+  Future<void> _login() async {
     final email = emailController.text.trim();
     final password = passwordController.text;
 
     if (email.isEmpty || password.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Email dan password wajib diisi.'),
-        ),
+      _showMessage(
+        'Email dan password wajib diisi.',
       );
       return;
     }
 
-    if (email == 'admin@milky.com' && password == 'admin123') {
+    setState(() {
+      isLoading = true;
+    });
+
+    try {
+      final token = await _authApiService
+          .login(
+            email: email,
+            password: password,
+          )
+          .timeout(
+            const Duration(seconds: 10),
+          );
+
+      await _tokenStorageService.saveToken(token);
+
+      if (!mounted) {
+        return;
+      }
+
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
           builder: (context) => const AdminPanelScreen(),
         ),
       );
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Email atau password salah.'),
-        ),
+    } on SocketException {
+      _showMessage(
+        'Tidak ada koneksi internet. Periksa jaringan lalu coba lagi.',
       );
+    } on TimeoutException {
+      _showMessage(
+        'Server tidak merespons. Silakan coba lagi.',
+      );
+    } catch (error) {
+      final message = error
+          .toString()
+          .replaceFirst('Exception: ', '');
+
+      _showMessage(message);
+    } finally {
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+        });
+      }
     }
+  }
+
+  void _openRegister() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const AdminRegisterScreen(),
+      ),
+    );
+  }
+
+  void _showMessage(String message) {
+    if (!mounted) {
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+      ),
+    );
   }
 
   @override
@@ -83,7 +146,8 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                     ],
                   ),
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    crossAxisAlignment:
+                        CrossAxisAlignment.stretch,
                     children: [
                       Container(
                         width: 90,
@@ -126,7 +190,11 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
 
                       TextField(
                         controller: emailController,
-                        keyboardType: TextInputType.emailAddress,
+                        enabled: !isLoading,
+                        keyboardType:
+                            TextInputType.emailAddress,
+                        textInputAction:
+                            TextInputAction.next,
                         decoration: const InputDecoration(
                           labelText: 'Email',
                           prefixIcon: Icon(
@@ -139,19 +207,27 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
 
                       TextField(
                         controller: passwordController,
+                        enabled: !isLoading,
                         obscureText: hidePassword,
-                        onSubmitted: (_) => _login(),
+                        onSubmitted: (_) {
+                          if (!isLoading) {
+                            _login();
+                          }
+                        },
                         decoration: InputDecoration(
                           labelText: 'Password',
                           prefixIcon: const Icon(
                             Icons.lock_outline,
                           ),
                           suffixIcon: IconButton(
-                            onPressed: () {
-                              setState(() {
-                                hidePassword = !hidePassword;
-                              });
-                            },
+                            onPressed: isLoading
+                                ? null
+                                : () {
+                                    setState(() {
+                                      hidePassword =
+                                          !hidePassword;
+                                    });
+                                  },
                             icon: Icon(
                               hidePassword
                                   ? Icons.visibility_outlined
@@ -164,27 +240,44 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                       const SizedBox(height: 24),
 
                       ElevatedButton.icon(
-                        onPressed: _login,
-                        icon: const Icon(Icons.login),
-                        label: const Text('Masuk'),
+                        onPressed:
+                            isLoading ? null : _login,
+                        icon: isLoading
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child:
+                                    CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.login),
+                        label: Text(
+                          isLoading
+                              ? 'Memproses...'
+                              : 'Masuk',
+                        ),
                       ),
 
-                      const SizedBox(height: 20),
+                      const SizedBox(height: 12),
 
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: AppTheme.softCream,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
+                      TextButton(
+                        onPressed:
+                            isLoading ? null : _openRegister,
                         child: const Text(
-                          'Akun sementara Gate 1\n'
-                          'admin@milky.com / admin123',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: AppTheme.darkBrown,
-                          ),
+                          'Belum punya akun? Daftar',
+                        ),
+                      ),
+
+                      const SizedBox(height: 12),
+
+                      Text(
+                        'Login menggunakan akun admin yang '
+                        'sudah terdaftar di server.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey.shade600,
                         ),
                       ),
                     ],
